@@ -42,7 +42,7 @@ Streamlit
 ### 1. リポジトリを取得
 
 ```bash
-git clone https://github.com/YOUR_NAME/local-ollama-rag.git
+git clone https://github.com/tornado1225/local-ollama-rag.git
 cd local-ollama-rag
 ```
 
