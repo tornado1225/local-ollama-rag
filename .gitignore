@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Streamlit
+.streamlit/
+
+# ChromaDBの実データ
+chroma_data/*
+!chroma_data/.gitkeep
+
+# 個人文書
+data/*
+!data/.gitkeep
+
+# 環境変数
+.env
+
+# エディター
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
