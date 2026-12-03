@@ -1,56 +1,229 @@
 from __future__ import annotations
-import streamlit as st
-from rag import build_documents, search_documents, create_answer, EMBED_MODEL, CHAT_MODEL
 
-st.set_page_config(page_title="高精度ローカルRAG", page_icon="🔎", layout="wide")
-for k,v in {"documents":[],"messages":[],"filenames":[]}.items():
-    if k not in st.session_state: st.session_state[k]=v
-st.title("高精度ローカルRAG")
-st.caption(f"Hybrid BM25 + Embedding + Ollama | 回答: {CHAT_MODEL} | 埋め込み: {EMBED_MODEL}")
+import streamlit as st
+
+from rag import build_documents
+from rag import create_search_answer
+from rag import search_documents
+
+
+st.set_page_config(
+    page_title="無料 文書検索チャット",
+    page_icon="🔎",
+    layout="wide",
+)
+
+
+def initialize_state() -> None:
+    defaults = {
+        "documents": [],
+        "messages": [],
+        "filenames": [],
+    }
+
+    for key, value in defaults.items():
+        if key not in st.session_state:
+            st.session_state[key] = value
+
+
+initialize_state()
+
+
+st.title("無料 文書検索チャット")
+
+st.caption(
+    "APIキー不要・外部AI API不使用の"
+    "検索型チャットアプリ"
+)
+
+st.info(
+    "このアプリは生成AIを使用しません。"
+    "アップロードした文書から、質問に関連する記述を検索します。"
+)
+
+
 with st.sidebar:
-    files=st.file_uploader("文書", type=["pdf","docx","txt","md","csv"], accept_multiple_files=True)
-    if st.button("文書を登録", type="primary", use_container_width=True, disabled=not files):
+    st.header("文書を読み込む")
+
+    uploaded_files = st.file_uploader(
+        "PDF・DOCX・TXT・MD・CSV",
+        type=[
+            "pdf",
+            "docx",
+            "txt",
+            "md",
+            "csv",
+        ],
+        accept_multiple_files=True,
+    )
+
+    if st.button(
+        "文書を登録",
+        type="primary",
+        use_container_width=True,
+        disabled=not uploaded_files,
+    ):
         try:
-            with st.spinner("文書を分割しています..."):
-                docs=build_documents(files)
-            if not docs: st.error("テキストを取得できませんでした。画像PDFにはOCRが必要です。")
+            with st.spinner(
+                "文書を解析しています"
+            ):
+                documents = build_documents(
+                    uploaded_files
+                )
+
+            if not documents:
+                st.error(
+                    "文書からテキストを取得できませんでした。"
+                )
+
             else:
-                st.session_state.documents=docs
-                st.session_state.filenames=[f.name for f in files]
-                st.session_state.messages=[]
-                st.success(f"{len(files)}ファイル / {len(docs)}チャンク")
-        except Exception as e: st.error(f"登録失敗: {e}")
-    top_k=st.slider("検索チャンク数",3,10,5)
-    if st.button("クリア", use_container_width=True):
-        st.session_state.documents=[]; st.session_state.messages=[]; st.session_state.filenames=[]; st.rerun()
+                st.session_state.documents = documents
+
+                st.session_state.filenames = [
+                    uploaded_file.name
+                    for uploaded_file in uploaded_files
+                ]
+
+                st.session_state.messages = []
+
+                st.success(
+                    f"{len(uploaded_files)}ファイル、"
+                    f"{len(documents)}チャンクを登録しました。"
+                )
+
+        except Exception as error:
+            st.error(
+                f"文書の解析に失敗しました: {error}"
+            )
+
+    st.divider()
+
+    st.subheader("登録済み文書")
+
     if st.session_state.filenames:
-        st.subheader("登録済み")
-        for name in st.session_state.filenames: st.write(f"・{name}")
-for m in st.session_state.messages:
-    with st.chat_message(m["role"]):
-        st.markdown(m["content"])
-        if m.get("results"):
-            with st.expander("検索根拠"):
-                for i,r in enumerate(m["results"],1):
-                    st.markdown(f"**[資料{i}] {r['filename']} / p.{r['page']} / chunk {r['chunk_index']+1}**")
-                    st.write(r["text"])
-                    st.caption(f"dense={r['dense_score']:.3f} / BM25={r['bm25_score']:.3f}")
-q=st.chat_input("文書について質問", disabled=not st.session_state.documents)
-if q:
-    st.session_state.messages.append({"role":"user","content":q})
-    with st.chat_message("user"): st.markdown(q)
+        for filename in st.session_state.filenames:
+            st.write(f"・{filename}")
+    else:
+        st.caption(
+            "文書はまだ登録されていません。"
+        )
+
+    top_k = st.slider(
+        "検索結果数",
+        min_value=1,
+        max_value=5,
+        value=3,
+    )
+
+    if st.button(
+        "文書と会話をクリア",
+        use_container_width=True,
+    ):
+        st.session_state.documents = []
+        st.session_state.messages = []
+        st.session_state.filenames = []
+        st.rerun()
+
+
+for message in st.session_state.messages:
+    with st.chat_message(
+        message["role"]
+    ):
+        st.markdown(
+            message["content"]
+        )
+
+        results = message.get(
+            "results",
+            [],
+        )
+
+        if results:
+            with st.expander(
+                "ほかの関連箇所"
+            ):
+                for result in results[1:]:
+                    st.markdown(
+                        f"**{result['filename']}** "
+                        f"（チャンク "
+                        f"{result['chunk_index'] + 1}）"
+                    )
+
+                    st.write(
+                        result["text"]
+                    )
+
+                    st.caption(
+                        f"類似度: "
+                        f"{result['score']:.3f}"
+                    )
+
+
+if not st.session_state.documents:
+    st.info(
+        "サイドバーから文書を登録してください。"
+    )
+
+
+question = st.chat_input(
+    "文書について質問してください",
+    disabled=not st.session_state.documents,
+)
+
+
+if question:
+    st.session_state.messages.append(
+        {
+            "role": "user",
+            "content": question,
+        }
+    )
+
+    with st.chat_message("user"):
+        st.markdown(question)
+
     with st.chat_message("assistant"):
-        try:
-            with st.spinner("検索・回答生成中..."):
-                results=search_documents(q, st.session_state.documents, top_k)
-                answer=create_answer(q, results)
-            st.markdown(answer)
-            with st.expander("検索根拠"):
-                for i,r in enumerate(results,1):
-                    st.markdown(f"**[資料{i}] {r['filename']} / p.{r['page']} / chunk {r['chunk_index']+1}**")
-                    st.write(r["text"])
-                    st.caption(f"dense={r['dense_score']:.3f} / BM25={r['bm25_score']:.3f}")
-        except Exception as e:
-            answer=f"処理に失敗しました。Ollamaが起動し、モデルが取得済みか確認してください。詳細: {e}"
-            results=[]; st.error(answer)
-    st.session_state.messages.append({"role":"assistant","content":answer,"results":results})
+        with st.spinner(
+            "文書を検索しています"
+        ):
+            results = search_documents(
+                question=question,
+                documents=(
+                    st.session_state.documents
+                ),
+                top_k=top_k,
+            )
+
+            answer = create_search_answer(
+                results
+            )
+
+        st.markdown(answer)
+
+        if len(results) > 1:
+            with st.expander(
+                "ほかの関連箇所"
+            ):
+                for result in results[1:]:
+                    st.markdown(
+                        f"**{result['filename']}** "
+                        f"（チャンク "
+                        f"{result['chunk_index'] + 1}）"
+                    )
+
+                    st.write(
+                        result["text"]
+                    )
+
+                    st.caption(
+                        f"類似度: "
+                        f"{result['score']:.3f}"
+                    )
+
+    st.session_state.messages.append(
+        {
+            "role": "assistant",
+            "content": answer,
+            "results": results,
+        }
+    )
