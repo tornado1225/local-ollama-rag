@@ -1,17 +1,24 @@
-# Personal Local RAG
+# Local Ollama RAG Improved
 
-Ollama、ChromaDB、Streamlitを使用した、
-完全ローカル動作の個人用RAGチャットアプリです。
+無料・ローカルの高精度RAGです。BM25とOllama埋め込みをRRFで統合し、取得根拠だけから回答します。
 
-外部AI APIを使用しないため、
-API利用料金は発生しません。
-(検索・回答精度は...)
+## 起動
+```bash
+ollama pull embeddinggemma
+ollama pull qwen2.5:3b
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+streamlit run streamlit_app.py
+```
 
-##  今すぐトライ
+## 精度改善点
+- 段落を尊重した900文字チャンク / 180文字重複
+- 日本語向けBM25と意味検索のハイブリッド
+- Reciprocal Rank Fusionで順位統合
+- 類似チャンク除去
+- 低温度回答、根拠限定、資料番号引用
+- PDFページ番号保持
 
-### [ブラウザで遊ぶ](https://local-ollama-rag-ujck3lhktdg74sivh3rebb.streamlit.app/)
-
-## 注意
-
-スキャン画像だけで作られたPDFにはOCR処理が必要です。
-このバージョンでは、テキストを選択できるPDFを対象としています。
+PC性能に余裕があれば `CHAT_MODEL` を `qwen2.5:7b` に変更すると回答品質が上がります。
