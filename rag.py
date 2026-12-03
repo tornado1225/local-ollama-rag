@@ -367,8 +367,7 @@ def search_documents(
     documents: list[DocumentChunk],
     top_k: int = 3,
     min_score: float = MIN_SEARCH_SCORE,
-) -> list[SearchResult]:
-    """
+) -> list"""
     TF-IDFとコサイン類似度を使って関連チャンクを検索する。
     """
     normalized_question = question.strip()
