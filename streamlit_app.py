@@ -50,7 +50,8 @@ initialize_state()
 
 def unique_filenames(
     documents: list[DocumentChunk],
-) -> list"""
+) -> list[str]:
+    """
     文書一覧から重複しないファイル名一覧を作成する。
     """
     return list(
